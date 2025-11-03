@@ -35,7 +35,7 @@
 		"@tanstack/react-query-devtools": "^5.85.3",
 		"@tanstack/react-router": "^1.131.28",
 		"@tanstack/router-devtools": "^1.131.28",
-		"@tanstack/router-plugin": "^1.131.28",
+		"@tanstack/router-plugin": "^1.134.9",
 		"@tiptap/extension-highlight": "^2.11.7",
 		"@tiptap/extension-link": "^2.14.0",
 		"@tiptap/extension-placeholder": "^2.11.7",
