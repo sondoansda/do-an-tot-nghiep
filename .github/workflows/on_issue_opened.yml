@@ -1,0 +1,90 @@
+name: Auto run local script for new issues (Windows)
+
+on:
+  issues:
+    types: [opened]
+
+env:
+  LOCAL_PROJECT_PATH: "C:\\Users\\youruser\\se\\project\\kaneo"
+
+jobs:
+  handle-auto-issue:
+    runs-on: self-hosted
+
+    steps:
+      - name: Check if issue is auto-created
+        if: startsWith(github.event.issue.title, '[auto-created]')
+        shell: pwsh
+        run: |
+          Write-Output "✅ Auto-created issue detected: $env:GITHUB_EVENT_ISSUE_TITLE"
+
+      - name: Determine branch name
+        id: branch
+        if: startsWith(github.event.issue.title, '[auto-created]')
+        shell: pwsh
+        run: |
+          $issueBody = @"
+          ${{ github.event.issue.body }}
+          "@
+
+          Write-Output "📄 Issue body:"
+          Write-Output $issueBody
+
+          # Extract branch name using regex
+          $regex = [regex]::Match($issueBody, "branch:\s*(\S+)")
+          if ($regex.Success) {
+            $BRANCH_NAME = $regex.Groups[1].Value
+          } else {
+            Write-Output "⚠️ No branch specified, defaulting to 'develop'"
+            $BRANCH_NAME = "develop"
+          }
+
+          Write-Output "📦 Using branch: $BRANCH_NAME"
+          echo "BRANCH_NAME=$BRANCH_NAME" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Pull latest code from target branch
+        if: startsWith(github.event.issue.title, '[auto-created]')
+        shell: pwsh
+        run: |
+          Set-Location $env:LOCAL_PROJECT_PATH
+
+          Write-Output "📦 Pulling latest code from $env:BRANCH_NAME..."
+
+          git fetch origin
+
+          $branchExists = git rev-parse --verify $env:BRANCH_NAME 2>$null
+
+          if ($LASTEXITCODE -eq 0) {
+            git checkout $env:BRANCH_NAME
+          } else {
+            Write-Output "🆕 Branch $env:BRANCH_NAME not found locally, creating from origin/$env:BRANCH_NAME"
+            git checkout -b $env:BRANCH_NAME "origin/$env:BRANCH_NAME" 2>$null
+
+            if ($LASTEXITCODE -ne 0) {
+              git checkout -b $env:BRANCH_NAME develop
+            }
+          }
+
+          git pull origin $env:BRANCH_NAME
+
+      - name: Run OpenCode task
+        if: startsWith(github.event.issue.title, '[auto-created]')
+        shell: pwsh
+        run: |
+          Set-Location $env:LOCAL_PROJECT_PATH
+
+          $TITLE = "${{ github.event.issue.title }}"
+          $BODY  = "${{ github.event.issue.body }}"
+
+          Write-Output "🚀 Running OpenCode task: $TITLE - $BODY"
+
+          opencode run "Fix the following issue $TITLE - $BODY"
+
+      - name: Commit and push changes
+        if: startsWith(github.event.issue.title, '[auto-created]')
+        shell: pwsh
+        run: |
+          Set-Location $env:LOCAL_PROJECT_PATH
+          Write-Output "🪄 Running OpenCode commit and push..."
+
+          opencode run "commit and push" --continue
